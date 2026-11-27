@@ -1,41 +1,35 @@
-# Gorilla Gains
+# Ridgeline
 
-A weightlifting tracker built like a habit tracker. The user raises a skinny baby gorilla that grows stronger as they log workouts, earning bananas to customize it.
-
-This folder is empty to start. Your first job is to scaffold the app (see "Getting started").
+A clean, nature-inspired weightlifting tracker. Logging sets is the core job; the landscape is the quiet reward. See `PRODUCT.md` for users, principles and brand.
 
 ## Product spec
 
 ### Core: workout tracking (weightlifting only)
 - Usable on both laptop and phone.
-- Users **choose a preset split or create their own**.
-- For each day of the split, users **pick the exercises** for that day.
-- Log each exercise **set by set**: reps and weight for every set.
+- Users **choose a preset split or create their own**, and **pick the exercises** for each day. Exercises missing from the library can be created with a name and muscle group.
+- Log each exercise **set by set**: reps and weight for every set. Sets can be added and removed.
 - Default split for the owner: **Push / Pull / Legs / Upper / Shoulders & Arms**, 5 sessions a week.
 
-### Habit layer: the gorilla
-- A new user starts with a **skinny baby gorilla**.
-- Logging workouts makes the gorilla **grow** (visible growth stages).
-- Workouts earn **bananas**, which are spent to **customize the gorilla** (outfits, accessories, backgrounds and so on).
-- The gorilla is the emotional center of the app. Growth and rewards should feel satisfying.
+### The landscape
+- **Today:** a layered scene (mountain silhouettes, treeline, mist) whose sky brightens from pre-dawn to first light as sets are logged.
+- **This week (fourth tab):** the same landscape drawn in one layer per completed session; unearned layers show as faint outlines. Also lists the week's sessions, sets, volume and records, and is where the scene is chosen.
+- **Finish:** a calm completion moment: the sun clears the ridge and the session's sets, volume and records are listed. No confetti, no points.
+- **Scenes:** forest, alpine, coast. Generated as deterministic SVG in `src/scene/`.
 
 ### Look and feel
-- Gorilla theme (it replaces an earlier dinosaur theme, so don't use dinosaurs).
-- **Polished, well-crafted animations** (charming, never childish): the gorilla reacting, growing and celebrating a finished workout; banana rewards popping in. See "Improvement routine" for the art standard.
+- Virunga Dawn palette: basalt ground `#121611`, moss surfaces `#1a2019`/`#243022`, lichen `#9fb58a` for done, mist text `#d9ded3`, one amber `#f0a63a` for the current set and primary actions. One typeface, Geist, self-hosted in `public/fonts`.
+- No mascots, characters or game currency.
 - Mobile-first layouts that also look intentional on a laptop.
 
-## Tech stack (default — change it if Ian asks)
-- **React + TypeScript + Vite**, built as an installable **PWA** so one codebase works on laptop and phone.
-- Styling: Tailwind CSS. Animation: Framer Motion (UI) and Lottie or SVG/CSS for the gorilla.
-- Data: local-first (IndexedDB via Dexie), so it works offline. Keep the data layer behind a small interface so sync or accounts can be added later.
-- Tests: Vitest for logic. Playwright CLI for visual and flow checks.
+## Tech stack
+- React 19 + TypeScript + Vite, installable PWA (vite-plugin-pwa). Tailwind v4. Framer Motion for UI motion; SVG/CSS for the landscapes.
+- Data: local-first (IndexedDB via Dexie) behind the `GymStore` interface in `src/data/store.ts`, so sync can be added later.
+- Tests: Vitest for logic (`npm test`). `npm run lint` (oxlint), `npm run build`.
 
-### Data model sketch
-- `Split` { id, name, days: SplitDay[] }
-- `SplitDay` { id, name, exerciseIds[] }
-- `Exercise` { id, name, muscleGroup }
-- `Workout` { id, date, splitDayId, entries: { exerciseId, sets: { reps, weight }[] }[] }
-- `Gorilla` { stage, growthPoints, bananas, equippedItems[], ownedItems[] }
+## Tools
+- `tools/shot.py URL OUT_DIR`: screenshots at 390px and 1440px, downscaled to keep review cheap.
+- `tools/make_icons.py`: regenerates `public/icon*` from the alpine scene via `tools/icon.html`.
+- Deploy: `.github/workflows/deploy.yml` builds with `BASE_PATH=/ridgeline/` for GitHub Pages.
 
 ## Design workflow (installed skills — use them)
 These are installed globally in `~/.claude/skills`:
@@ -48,46 +42,8 @@ These are installed globally in `~/.claude/skills`:
 - **Design references**: `~/codingprojects/awesome-design-md/design-md/` has DESIGN.md files based on real brands. If Ian picks one, copy it here as `DESIGN.md` and follow it.
 
 ## Working rules
-- Commit in small steps with clear messages. GitHub account: `i4ngrant`.
-- Check every screen visually with playwright-cli at both widths before calling it done.
-- Keep the gorilla art and animations in `src/gorilla/` so they're easy to swap out.
-
-## Getting started (first session)
-1. Scaffold Vite + React + TS, Tailwind, the PWA plugin, Dexie, Framer Motion and Vitest. Run `git init`.
-2. Build the data layer and seed the default split.
-3. Screens: Today's workout (log sets) → Split builder → History → Gorilla home (growth, bananas, shop).
-4. Use taste-skill to set the visual direction before building UI. Confirm it with Ian.
-
-## Improvement routine (run this for each part of the app)
-
-### Current problem — read this first
-The app currently looks **too simple and childish**. The gorillas especially look like they were **built from basic geometry** (circles, ovals and flat shapes stacked together). That isn't acceptable. The target is **clean, premium and well crafted**: think a polished App Store fitness app with a charming mascot, not a kids' game.
-
-**Gorilla art standard:**
-- Real character design: considered proportions, expressive faces, consistent line weight, and shading or soft gradients that give form and depth. No stacked primitive shapes.
-- Use professionally made vector art (hand-built detailed SVG paths, or Lottie/Rive files) for each growth stage: skinny baby → growing → strong adult. Each stage should be clearly recognizable as the same character.
-- Animations should feel alive: easing, squash and stretch, idle breathing or blinking, celebration moments. No jerky linear tweens.
-- Customization items (outfits, accessories) must fit the art style and sit correctly on every growth stage.
-- If you can't produce art at this level in code, say so, and suggest sourcing or commissioning assets (LottieFiles, Rive community, or a designer). Don't fall back to simple shapes.
-
-**Overall UI standard:** grown-up and clean. Restrained palette, strong typography and spacing, subtle depth. Playfulness comes from the gorilla and the micro-interactions, not from cartoonish UI chrome (no rainbow colors, bubbly fonts or oversized rounded everything).
-
-### Order of parts
-Improve one part at a time, in this order:
-1. Gorilla character and growth stages (the biggest gap)
-2. Gorilla home (growth display, bananas, shop and customization)
-3. Today's workout (logging sets, reps and weight)
-4. Split builder (choose or create a split, pick exercises per day)
-5. History and progress
-6. Navigation, onboarding and app-wide polish (empty states, loading, transitions)
-
-### Steps for each part
-1. **Screenshot the current state.** Use playwright-cli to capture the part at 390px (phone) and 1440px (laptop). Save to `design-review/<part>/before/`.
-2. **Critique.** Use impeccable and web-design-guidelines to list concrete problems: hierarchy, spacing, typography, color, contrast, accessibility, anything that reads childish or "made of simple shapes". Write the list to `design-review/<part>/critique.md`.
-3. **Set direction.** Use taste-skill to propose the redesign. If Ian has picked a DESIGN.md from `~/codingprojects/awesome-design-md`, follow it. Show Ian the direction (a short description plus a mockup or reference if possible) and get a yes before building big changes.
-4. **Build.** Implement the redesign. Use 21st Magic for polished base components where it helps, restyled to match. If Ian gives a mockup or screenshot, use image-to-code to match it.
-5. **Animate.** Add or refine motion with Framer Motion and Lottie/Rive. Respect `prefers-reduced-motion`.
-6. **Verify.** Screenshot again with playwright-cli at both widths into `design-review/<part>/after/`. Compare before and after, re-run the web-design-guidelines review, and fix what's left. Click through the part's main flow to make sure nothing broke.
-7. **Commit** with a message like `design(<part>): <what changed>`, then move to the next part.
-
-A part is done only when it meets the standards above at both widths and Ian has seen the after screenshots.
+- Test-first for logic. Explain *why* in comments.
+- Commit in small steps with clear messages ending with the Co-Authored-By line. No commits or pushes unless Ian asks. GitHub account: `i4ngrant`.
+- Check every screen visually with `tools/shot.py` at both widths before calling it done.
+- Keep landscape art in `src/scene/` so it's easy to swap out.
+- Art standard: layered silhouettes with atmospheric depth and organic edges. No stacked primitive shapes, no gradient text, no labels above headings.
