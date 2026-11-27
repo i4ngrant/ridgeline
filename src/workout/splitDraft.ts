@@ -1,4 +1,4 @@
-import type { Split, SplitDay } from '../data/types'
+import type { Exercise, Split, SplitDay } from '../data/types'
 
 // Pure edits for the split builder. Day ids are random because workouts point at days by id
 // alone, so they must stay unique across every split, including copies of presets.
@@ -34,3 +34,9 @@ export const moveExercise = (s: Split, day: number, from: number, by: -1 | 1): S
     ;[ids[from], ids[to]] = [ids[to], ids[from]]
     return { ...d, exerciseIds: ids }
   })
+
+/** The exercise with exactly this name, ignoring case and spacing: the only clash that blocks creating one. */
+export const findByName = (exercises: Exercise[], name: string): Exercise | undefined => {
+  const n = name.trim().toLowerCase()
+  return n ? exercises.find((e) => e.name.toLowerCase() === n) : undefined
+}

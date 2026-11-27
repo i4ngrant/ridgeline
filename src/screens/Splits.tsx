@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { MUSCLE_GROUPS } from '../data/seed'
 import { ValidationError } from '../data/store'
 import { useStore } from '../data/StoreContext'
 import type { Exercise, MuscleGroup, Split } from '../data/types'
 import { clearDraft, loggedSetsInDraft } from '../workout/draft'
-import { addDay, copySplit, isPreset, moveExercise, newSplit, removeDay, renameDay, toggleExercise } from '../workout/splitDraft'
+import { addDay, copySplit, findByName, isPreset, moveExercise, newSplit, removeDay, renameDay, toggleExercise } from '../workout/splitDraft'
 
-const GROUPS: MuscleGroup[] = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'calves', 'core']
+const GROUPS = MUSCLE_GROUPS
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
 
 const btn = 'h-11 rounded-xl px-4 text-sm font-semibold transition-[transform,background-color] active:scale-[0.97]'
@@ -92,10 +93,8 @@ export function Splits() {
             setExercises((list) => [...list, ex])
             return ex
           } catch (err) {
-            if (err instanceof ValidationError) {
-              setMessage(err.message)
-              return null
-            }
+            // Returned, not set on the editor: the picker is open over the editor's message line.
+            if (err instanceof ValidationError) return err.message
             throw err
           }
         }}
@@ -179,7 +178,7 @@ function Editor({ draft, exercises, message, onChange, onCancel, onSave, onAddEx
   onChange: (s: Split) => void
   onCancel: () => void
   onSave: () => void
-  onAddExercise: (name: string, group: MuscleGroup) => Promise<Exercise | null>
+  onAddExercise: (name: string, group: MuscleGroup) => Promise<Exercise | string>
 }) {
   const [picking, setPicking] = useState<number | null>(null)
   const names = new Map(exercises.map((e) => [e.id, e.name]))
@@ -255,7 +254,9 @@ function Editor({ draft, exercises, message, onChange, onCancel, onSave, onAddEx
           onToggle={(id) => onChange(toggleExercise(draft, picking, id))}
           onAdd={async (name, group) => {
             const ex = await onAddExercise(name, group)
-            if (ex) onChange(toggleExercise(draft, picking, ex.id))
+            if (typeof ex === 'string') return ex
+            onChange(toggleExercise(draft, picking, ex.id))
+            return null
           }}
           onClose={() => setPicking(null)}
         />
@@ -279,11 +280,14 @@ function Picker({ dayName, selected, exercises, onToggle, onAdd, onClose }: {
   selected: string[]
   exercises: Exercise[]
   onToggle: (id: string) => void
-  onAdd: (name: string, group: MuscleGroup) => Promise<void>
+  /** Resolves to an error message, or null once the exercise is created and added. */
+  onAdd: (name: string, group: MuscleGroup) => Promise<string | null>
   onClose: () => void
 }) {
   const [query, setQuery] = useState('')
   const [group, setGroup] = useState<MuscleGroup>('chest')
+  const [creating, setCreating] = useState(false)
+  const [addError, setAddError] = useState<string | null>(null)
   const q = query.trim().toLowerCase()
   const matches = useMemo(() => exercises.filter((e) => e.name.toLowerCase().includes(q)), [exercises, q])
 
@@ -314,20 +318,51 @@ function Picker({ dayName, selected, exercises, onToggle, onAdd, onClose }: {
             aria-label="Search exercises"
             className="h-12 w-full rounded-xl border border-moss-line bg-moss px-4 text-base text-mist-bright placeholder:text-[#6f7b68]"
           />
-          {/* Offer a new exercise only when nothing matches, so near-duplicates aren't created by accident. */}
-          {q && matches.length === 0 && (
-            <div className="mt-3 flex gap-2">
-              <select value={group} onChange={(e) => setGroup(e.target.value as MuscleGroup)} aria-label="Muscle group for the new exercise" className="h-11 rounded-xl border border-moss-line bg-moss px-3 text-sm text-mist">
-                {GROUPS.map((g) => (
-                  <option key={g} value={g}>
-                    {cap(g)}
-                  </option>
-                ))}
-              </select>
-              <button type="button" className={`${ghost} min-w-0 flex-1 truncate`} onClick={() => onAdd(query.trim(), group).then(() => setQuery(''))}>
-                Add “{query.trim()}”
+          {/* Creating is always reachable, and only an exact name clash blocks it, so niche variants
+              ("Dip" next to "Dips") can be added. It opens by itself when the search finds nothing. */}
+          {creating || (q && matches.length === 0) ? (
+            <form
+              className="mt-3 rounded-2xl border border-moss-line bg-moss p-3"
+              onSubmit={async (ev) => {
+                ev.preventDefault()
+                const error = await onAdd(query.trim(), group)
+                setAddError(error)
+                if (!error) {
+                  setQuery('')
+                  setCreating(false)
+                }
+              }}
+            >
+              <h3 className="text-sm font-semibold text-mist-bright">New exercise</h3>
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Exercise name"
+                aria-label="New exercise name"
+                className="mt-2 h-11 w-full rounded-xl border border-moss-line bg-basalt px-3 text-base text-mist-bright placeholder:text-[#6f7b68]"
+              />
+              <fieldset className="mt-3">
+                <legend className="text-sm text-mist-dim">Muscle group it trains</legend>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {GROUPS.map((g) => (
+                    <label key={g} className={`cursor-pointer rounded-lg border px-3 py-2 text-sm has-focus-visible:outline-2 has-focus-visible:outline-amber ${group === g ? 'border-amber text-mist-bright' : 'border-moss-line text-mist-dim'}`}>
+                      <input type="radio" name="group" value={g} checked={group === g} onChange={() => setGroup(g)} className="sr-only" />
+                      {cap(g)}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <p role="alert" className="mt-2 min-h-5 text-sm text-[#e8907a]">
+                {addError ?? (findByName(exercises, query) ? `“${query.trim()}” already exists; tick it below.` : '')}
+              </p>
+              <button type="submit" disabled={!q || !!findByName(exercises, query)} className={`${primary} w-full disabled:opacity-40`}>
+                Create and add{q ? ` “${query.trim()}”` : ''}
               </button>
-            </div>
+            </form>
+          ) : (
+            <button type="button" className={`${ghost} mt-3 w-full`} onClick={() => setCreating(true)}>
+              Can’t find it? New exercise
+            </button>
           )}
         </div>
         <div className="mt-3 flex-1 overflow-y-auto px-5 pb-8">

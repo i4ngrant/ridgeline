@@ -1,4 +1,4 @@
-import { SCENES } from './seed'
+import { MUSCLE_GROUPS, SCENES } from './seed'
 import { openDb, SETTINGS_KEY, type GymDb } from './db'
 import type { Exercise, MuscleGroup, NewWorkout, Settings, Split, Workout } from './types'
 
@@ -54,6 +54,7 @@ class DexieStore implements GymStore {
   async addExercise(input: { name: string; muscleGroup: MuscleGroup }) {
     const name = input.name.trim()
     check(name, 'Exercise name is required')
+    check(MUSCLE_GROUPS.includes(input.muscleGroup), `Unknown muscle group "${input.muscleGroup}"`)
     return this.db.transaction('rw', this.db.exercises, async () => {
       const existing = await this.db.exercises.toArray()
       const lower = name.toLowerCase()

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Split } from '../data/types'
-import { addDay, copySplit, isPreset, moveExercise, newSplit, removeDay, renameDay, toggleExercise } from './splitDraft'
+import { addDay, copySplit, isPreset, moveExercise, newSplit, removeDay, renameDay, toggleExercise, findByName } from './splitDraft'
 
 const base: Split = {
   id: 'preset-ppl',
@@ -74,5 +74,16 @@ describe('exercises', () => {
   test('moving past either end changes nothing', () => {
     expect(moveExercise(base, 0, 0, -1).days[0].exerciseIds).toEqual(['bench', 'ohp', 'dips'])
     expect(moveExercise(base, 0, 2, 1).days[0].exerciseIds).toEqual(['bench', 'ohp', 'dips'])
+  })
+})
+
+describe('findByName', () => {
+  const list = [{ id: 'dips', name: 'Dips', muscleGroup: 'chest' as const }]
+  test.each([
+    ['the same name in another case', ' dIPS ', 'dips'],
+    ['a name that is only part of one', 'Dip', undefined],
+    ['nothing typed', '  ', undefined],
+  ])('%s', (_label, query, id) => {
+    expect(findByName(list, query)?.id).toBe(id)
   })
 })

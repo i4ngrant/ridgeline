@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { createStore, ValidationError } from './store'
-import type { NewWorkout, SceneId, Split, WeightUnit } from './types'
+import type { MuscleGroup, NewWorkout, SceneId, Split, WeightUnit } from './types'
 
 // A fresh database per test, so seeding and ordering are never shared between tests.
 const freshStore = (name = crypto.randomUUID()) => createStore(name)
@@ -63,6 +63,19 @@ describe('exercises', () => {
     ['a name that already exists, ignoring case', 'bench PRESS'],
   ])('rejects %s', async (_label, name) => {
     await expect(freshStore().addExercise({ name, muscleGroup: 'chest' })).rejects.toThrow(ValidationError)
+  })
+
+  test('allows a name that is only part of an existing one', async () => {
+    // "Dips" is seeded; a niche variant named "Dip" must still be creatable.
+    const added = await freshStore().addExercise({ name: 'Dip', muscleGroup: 'triceps' })
+    expect(added.muscleGroup).toBe('triceps')
+  })
+
+  test('rejects an unknown muscle group', async () => {
+    const store = freshStore()
+    const before = (await store.listExercises()).length
+    await expect(store.addExercise({ name: 'Neck Curl', muscleGroup: 'neck' as MuscleGroup })).rejects.toThrow(ValidationError)
+    expect(await store.listExercises()).toHaveLength(before)
   })
 })
 

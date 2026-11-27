@@ -1,7 +1,9 @@
-import type { Exercise, SceneId, Settings, Split } from './types'
+import type { Exercise, MuscleGroup, SceneId, Settings, Split } from './types'
 
 // Preset ids are fixed strings, not UUIDs, so the seed is identical on every device
 // and a future sync layer can match presets across them.
+
+export const MUSCLE_GROUPS: MuscleGroup[] = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'calves', 'core']
 
 export const EXERCISES: Exercise[] = [
   { id: 'bench-press', name: 'Bench Press', muscleGroup: 'chest' },
