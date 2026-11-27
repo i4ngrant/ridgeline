@@ -6,7 +6,7 @@ import type { SceneId, Settings, Split, Workout } from '../data/types'
 import { Landscape } from '../scene/Landscape'
 import { skyLight } from '../scene/reveal'
 import { clearDraft, loadDraft, saveDraft } from '../workout/draft'
-import { buildSession, currentSet, logSet, nextDayIndex, progress, SessionError, toWorkout, unlogSet, type Session } from '../workout/session'
+import { addSet, buildSession, currentSet, logSet, nextDayIndex, progress, removeSet, SessionError, toWorkout, unlogSet, type Session } from '../workout/session'
 import { summarize } from '../workout/summary'
 import { startOfWeek } from '../workout/week'
 
@@ -79,16 +79,6 @@ export function Today() {
         entries: s.entries.map((e, ei) => (ei !== entry ? e : { ...e, sets: e.sets.map((x, si) => (si !== set ? x : { ...x, [field]: parse(text) })) })),
       },
     )
-  }
-
-  function addSet(entry: number) {
-    setSession((s) => {
-      if (!s) return s
-      const sets = s.entries[entry].sets
-      const prev = sets[sets.length - 1]
-      const added = { reps: prev?.reps ?? null, weight: prev?.weight ?? null, last: null, done: false }
-      return { ...s, entries: s.entries.map((e, ei) => (ei !== entry ? e : { ...e, sets: [...e.sets, added] })) }
-    })
   }
 
   function log(entry: number, set: number) {
@@ -242,9 +232,26 @@ export function Today() {
                   })}
                 </tbody>
               </table>
-              <button type="button" onClick={() => addSet(ei)} className="mt-2 h-11 w-full rounded-xl text-sm font-medium text-mist-dim hover:bg-moss-raised hover:text-mist">
-                Add set
-              </button>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSession(removeSet(session, ei))}
+                  // Disabled rather than hidden so the pair keeps its place; removeSet's rules, mirrored.
+                  disabled={e.sets.length <= 1 || e.sets[e.sets.length - 1].done}
+                  aria-label={`Remove set ${e.sets.length} of ${data.names.get(e.exerciseId) ?? 'this exercise'}`}
+                  className="h-11 rounded-xl text-sm font-medium text-mist-dim hover:bg-moss-raised hover:text-mist disabled:opacity-35 disabled:hover:bg-transparent"
+                >
+                  Remove set
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSession(addSet(session, ei))}
+                  aria-label={`Add a set to ${data.names.get(e.exerciseId) ?? 'this exercise'}`}
+                  className="h-11 rounded-xl text-sm font-medium text-mist-dim hover:bg-moss-raised hover:text-mist"
+                >
+                  Add set
+                </button>
+              </div>
             </article>
           )
         })}

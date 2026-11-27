@@ -51,6 +51,29 @@ export function logSet(s: Session, entry: number, set: number, v: { reps: number
   }
 }
 
+/** Appends a set prefilled from the one before it, since the next set is usually the same load. */
+export function addSet(s: Session, entry: number): Session {
+  return {
+    ...s,
+    entries: s.entries.map((e, ei) => {
+      if (ei !== entry) return e
+      const prev = e.sets[e.sets.length - 1]
+      return { ...e, sets: [...e.sets, { reps: prev?.reps ?? null, weight: prev?.weight ?? null, last: null, done: false }] }
+    }),
+  }
+}
+
+/**
+ * Drops the last set. Only an unlogged one: removing a logged set would silently delete
+ * work, so the user undoes it first. The next session prefills this set count.
+ */
+export function removeSet(s: Session, entry: number): Session {
+  const sets = s.entries[entry].sets
+  if (sets.length <= 1) throw new SessionError('An exercise needs at least one set')
+  if (sets[sets.length - 1].done) throw new SessionError('Undo the last set before removing it')
+  return { ...s, entries: s.entries.map((e, ei) => (ei !== entry ? e : { ...e, sets: e.sets.slice(0, -1) })) }
+}
+
 /** Takes a set back to editable; its values stay so a typo is a quick fix. */
 export function unlogSet(s: Session, entry: number, set: number): Session {
   return {

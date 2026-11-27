@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Split, Workout } from '../data/types'
-import { buildSession, currentSet, logSet, nextDayIndex, progress, SessionError, toWorkout, unlogSet } from './session'
+import { addSet, buildSession, currentSet, logSet, nextDayIndex, progress, removeSet, SessionError, toWorkout, unlogSet, type Session } from './session'
 
 const split: Split = {
   id: 's',
@@ -112,5 +112,41 @@ describe('unlogSet', () => {
     const undone = unlogSet(logged, 0, 0)
     expect(undone.entries[0].sets[0]).toMatchObject({ reps: 5, weight: 100, done: false })
     expect(currentSet(undone)).toEqual({ entry: 0, set: 0 })
+  })
+})
+
+describe('adding and removing sets', () => {
+  const twoSets = (): Session => ({
+    splitDayId: 'd',
+    entries: [
+      {
+        exerciseId: 'bench-press',
+        sets: [
+          { reps: 5, weight: 100, last: null, done: true },
+          { reps: 5, weight: 100, last: { reps: 5, weight: 95 }, done: false },
+        ],
+      },
+    ],
+  })
+
+  test('a new set copies the values of the one before it, unlogged and with no last time', () => {
+    const s = addSet(twoSets(), 0)
+    expect(s.entries[0].sets[2]).toEqual({ reps: 5, weight: 100, last: null, done: false })
+  })
+
+  test('removes the last set when it is not logged', () => {
+    const s = removeSet(twoSets(), 0)
+    expect(s.entries[0].sets).toHaveLength(1)
+    expect(s.entries[0].sets[0].done).toBe(true)
+  })
+
+  test('refuses to remove a logged set, so nothing logged is lost by accident', () => {
+    const s = removeSet(twoSets(), 0)
+    expect(() => removeSet(s, 0)).toThrow(SessionError)
+  })
+
+  test('refuses to remove the only set', () => {
+    const one: Session = { splitDayId: 'd', entries: [{ exerciseId: 'x', sets: [{ reps: null, weight: null, last: null, done: false }] }] }
+    expect(() => removeSet(one, 0)).toThrow(SessionError)
   })
 })
