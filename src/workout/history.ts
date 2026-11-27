@@ -1,5 +1,5 @@
 import type { Workout, WorkoutSet } from '../data/types'
-import { startOfWeek } from '../gorilla/rules'
+import { startOfWeek } from './week'
 
 /** Epley estimated one-rep max. Used only to rank sets against each other, never shown as a claim. */
 export const e1rm = (s: WorkoutSet) => (s.reps === 1 ? s.weight : s.weight * (1 + s.reps / 30))
