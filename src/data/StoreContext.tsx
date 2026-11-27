@@ -5,7 +5,7 @@ const StoreContext = createContext<GymStore | null>(null)
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [store] = useState(createStore)
-  // Dev only: lets visual checks put the app into states (bananas, owned items) without clicking through.
+  // Dev only: lets visual checks put the app into states (settings, history) without clicking through.
   if (import.meta.env.DEV) Object.assign(window, { __gymStore: store })
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>
 }

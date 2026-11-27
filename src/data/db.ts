@@ -1,19 +1,16 @@
 import Dexie, { type EntityTable } from 'dexie'
-import { DEFAULT_SETTINGS, EXERCISES, INITIAL_GORILLA, PRESET_SPLITS } from './seed'
-import type { Exercise, Gorilla, Settings, Split, Workout } from './types'
+import { DEFAULT_SETTINGS, EXERCISES, PRESET_SPLITS } from './seed'
+import type { Exercise, Settings, Split, Workout } from './types'
 
-// Single-row tables use a fixed key so get/put need no lookup.
-export const GORILLA_KEY = 'me'
+// The single-row settings table uses a fixed key so get/put need no lookup.
 export const SETTINGS_KEY = 'app'
 
-export type GorillaRow = Gorilla & { id: typeof GORILLA_KEY }
 export type SettingsRow = Settings & { id: typeof SETTINGS_KEY }
 
 export type GymDb = Dexie & {
   exercises: EntityTable<Exercise, 'id'>
   splits: EntityTable<Split, 'id'>
   workouts: EntityTable<Workout, 'id'>
-  gorilla: EntityTable<GorillaRow, 'id'>
   settings: EntityTable<SettingsRow, 'id'>
 }
 
@@ -26,7 +23,6 @@ export function openDb(name: string): GymDb {
     exercises: 'id, muscleGroup',
     splits: 'id',
     workouts: 'id, date, splitDayId',
-    gorilla: 'id',
     settings: 'id',
   })
 
@@ -35,7 +31,6 @@ export function openDb(name: string): GymDb {
   db.on('populate', async (tx) => {
     await tx.table('exercises').bulkAdd(EXERCISES)
     await tx.table('splits').bulkAdd(PRESET_SPLITS)
-    await tx.table('gorilla').add({ ...INITIAL_GORILLA, id: GORILLA_KEY })
     await tx.table('settings').add({ ...DEFAULT_SETTINGS, id: SETTINGS_KEY })
   })
 

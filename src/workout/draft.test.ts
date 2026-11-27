@@ -30,7 +30,7 @@ describe('draft', () => {
   })
 
   test('a corrupt draft is discarded instead of throwing', () => {
-    memory.set('gorilla-gains:session', '{not json')
+    memory.set('ridgeline:session', '{not json')
     expect(loadDraft()).toBeNull()
     expect(memory.size).toBe(0)
   })

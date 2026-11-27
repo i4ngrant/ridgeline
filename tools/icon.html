@@ -1,0 +1,16 @@
+<!doctype html>
+<!-- Rendered by tools/make_icons.py through the dev server; not part of the app build. -->
+<html><head><style>html,body{margin:0;overflow:hidden;background:#121611}</style></head>
+<body><div id="r"></div>
+<script type="module">
+import { createElement as h } from 'react'
+import { createRoot } from 'react-dom/client'
+import '../src/index.css'
+import { Landscape } from '../src/scene/Landscape'
+// 'full' fills the square; 'maskable' pulls back so the peak sits inside Android's 80% safe zone.
+const FRAMES = { full: [200, 26, 150, 150], maskable: [198, 10, 184, 184] }
+const which = location.hash.slice(1) || 'full'
+createRoot(document.getElementById('r')).render(
+  h(Landscape, { scene: 'alpine', light: 1, frame: FRAMES[which], className: '!rounded-none h-screen w-screen' }),
+)
+</script></body></html>

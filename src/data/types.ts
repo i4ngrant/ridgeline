@@ -52,19 +52,13 @@ export type Workout = {
 
 export type NewWorkout = Omit<Workout, 'id' | 'splitDayName'>
 
-export type GorillaStage = 0 | 1 | 2 // skinny baby → growing → strong adult
-
-export type Gorilla = {
-  stage: GorillaStage
-  growthPoints: number
-  bananas: number
-  equippedItems: string[]
-  ownedItems: string[]
-}
-
 export type WeightUnit = 'kg' | 'lb'
+
+/** The landscape behind Today and This week. */
+export type SceneId = 'forest' | 'alpine' | 'coast'
 
 export type Settings = {
   activeSplitId: string
   weightUnit: WeightUnit
+  scene: SceneId
 }

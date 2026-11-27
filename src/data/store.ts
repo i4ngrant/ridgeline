@@ -1,5 +1,6 @@
-import { GORILLA_KEY, openDb, SETTINGS_KEY, type GymDb } from './db'
-import type { Exercise, Gorilla, MuscleGroup, NewWorkout, Settings, Split, Workout } from './types'
+import { SCENES } from './seed'
+import { openDb, SETTINGS_KEY, type GymDb } from './db'
+import type { Exercise, MuscleGroup, NewWorkout, Settings, Split, Workout } from './types'
 
 /**
  * Everything the UI may do with persisted data. Screens depend on this interface,
@@ -18,16 +19,8 @@ export interface GymStore {
   deleteSplit(splitId: string): Promise<void>
 
   logWorkout(input: NewWorkout): Promise<Workout>
-  /**
-   * Logs a workout and applies its reward in one transaction: both land or neither does.
-   * `update` receives the current gorilla and the full history (newest first, including this workout).
-   */
-  finishWorkout(input: NewWorkout, update: (gorilla: Gorilla, history: Workout[]) => Gorilla): Promise<{ workout: Workout; gorilla: Gorilla }>
   /** Newest first. */
   listWorkouts(options?: { limit?: number }): Promise<Workout[]>
-
-  getGorilla(): Promise<Gorilla>
-  saveGorilla(gorilla: Gorilla): Promise<void>
 
   getSettings(): Promise<Settings>
   /** The active split is changed only through setActiveSplit, which validates it. */
@@ -42,9 +35,7 @@ function check(condition: unknown, message: string): asserts condition {
   if (!condition) throw new ValidationError(message)
 }
 
-const isNonNegativeInt = (n: number) => Number.isInteger(n) && n >= 0
-
-export function createStore(dbName = 'gorilla-gains'): GymStore {
+export function createStore(dbName = 'ridgeline'): GymStore {
   const db = openDb(dbName)
   return new DexieStore(db)
 }
@@ -123,17 +114,6 @@ class DexieStore implements GymStore {
     })
   }
 
-  finishWorkout(input: NewWorkout, update: (gorilla: Gorilla, history: Workout[]) => Gorilla) {
-    // logWorkout and saveGorilla join this transaction (Dexie reuses a parent that covers
-    // their tables), so any validation failure in either rolls back both.
-    return this.db.transaction('rw', [this.db.workouts, this.db.splits, this.db.exercises, this.db.gorilla], async () => {
-      const workout = await this.logWorkout(input)
-      const gorilla = update(await this.getGorilla(), await this.listWorkouts())
-      await this.saveGorilla(gorilla)
-      return { workout, gorilla }
-    })
-  }
-
   async logWorkout(input: NewWorkout) {
     const time = Date.parse(input.date)
     check(!Number.isNaN(time), `Invalid date "${input.date}"`)
@@ -170,22 +150,6 @@ class DexieStore implements GymStore {
     return (options.limit === undefined ? newestFirst : newestFirst.limit(options.limit)).toArray()
   }
 
-  async getGorilla() {
-    const row = await this.db.gorilla.get(GORILLA_KEY)
-    if (!row) throw new Error('Gorilla row is missing')
-    const { id: _id, ...gorilla } = row
-    return gorilla
-  }
-
-  async saveGorilla(gorilla: Gorilla) {
-    check([0, 1, 2].includes(gorilla.stage), `Unknown stage ${gorilla.stage}`)
-    check(isNonNegativeInt(gorilla.bananas), 'Bananas must be a whole number, 0 or more')
-    check(isNonNegativeInt(gorilla.growthPoints), 'Growth points must be a whole number, 0 or more')
-    const owned = new Set(gorilla.ownedItems)
-    check(gorilla.equippedItems.every((item) => owned.has(item)), 'Can only equip owned items')
-    await this.db.gorilla.put({ ...gorilla, id: GORILLA_KEY })
-  }
-
   async getSettings() {
     const row = await this.db.settings.get(SETTINGS_KEY)
     if (!row) throw new Error('Settings row is missing')
@@ -194,6 +158,8 @@ class DexieStore implements GymStore {
   }
 
   async updateSettings(patch: Partial<Omit<Settings, 'activeSplitId'>>) {
+    if (patch.weightUnit !== undefined) check(['kg', 'lb'].includes(patch.weightUnit), `Unknown unit "${patch.weightUnit}"`)
+    if (patch.scene !== undefined) check(SCENES.includes(patch.scene), `Unknown scene "${patch.scene}"`)
     await this.db.settings.update(SETTINGS_KEY, patch)
     return this.getSettings()
   }

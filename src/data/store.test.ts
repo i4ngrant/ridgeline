@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { createStore, ValidationError, type GymStore } from './store'
-import type { GorillaStage, NewWorkout, Split } from './types'
+import { createStore, ValidationError } from './store'
+import type { NewWorkout, SceneId, Split, WeightUnit } from './types'
 
 // A fresh database per test, so seeding and ordering are never shared between tests.
 const freshStore = (name = crypto.randomUUID()) => createStore(name)
@@ -36,24 +36,14 @@ describe('first run', () => {
     expect(missing).toEqual([])
   })
 
-  test('starts with a skinny baby gorilla and no bananas', async () => {
-    expect(await freshStore().getGorilla()).toEqual({
-      stage: 0,
-      growthPoints: 0,
-      bananas: 0,
-      equippedItems: [],
-      ownedItems: [],
-    })
-  })
-
   test('reopening the database keeps data instead of re-seeding', async () => {
     const name = crypto.randomUUID()
     const first = freshStore(name)
-    await first.saveGorilla({ stage: 1, growthPoints: 40, bananas: 7, equippedItems: [], ownedItems: [] })
+    await first.updateSettings({ scene: 'coast' })
     await first.setActiveSplit('preset-ppl')
 
     const reopened = freshStore(name)
-    expect((await reopened.getGorilla()).bananas).toBe(7)
+    expect((await reopened.getSettings()).scene).toBe('coast')
     expect((await reopened.getActiveSplit()).id).toBe('preset-ppl')
   })
 })
@@ -201,28 +191,6 @@ describe('workouts', () => {
   })
 })
 
-describe('gorilla', () => {
-  test('saves and reloads progress', async () => {
-    const store = freshStore()
-    const grown = { stage: 2 as const, growthPoints: 300, bananas: 12, equippedItems: ['cap'], ownedItems: ['cap', 'belt'] }
-    await store.saveGorilla(grown)
-    expect(await store.getGorilla()).toEqual(grown)
-  })
-
-  test.each([
-    ['an unknown growth stage', { stage: 3 as unknown as GorillaStage }],
-    ['negative bananas', { bananas: -1 }],
-    ['fractional bananas', { bananas: 1.5 }],
-    ['negative growth points', { growthPoints: -5 }],
-    ['an equipped item it does not own', { equippedItems: ['cap'], ownedItems: [] }],
-  ])('rejects %s', async (_label, patch) => {
-    const store: GymStore = freshStore()
-    const before = await store.getGorilla()
-    await expect(store.saveGorilla({ ...before, ...patch })).rejects.toThrow(ValidationError)
-    expect(await store.getGorilla()).toEqual(before)
-  })
-})
-
 describe('settings', () => {
   test('defaults to pounds and can switch to kilograms', async () => {
     const store = freshStore()
@@ -230,35 +198,22 @@ describe('settings', () => {
     await store.updateSettings({ weightUnit: 'kg' })
     expect((await store.getSettings()).weightUnit).toBe('kg')
   })
-})
 
-describe('finishing a workout', () => {
-  test('logs the workout and updates the gorilla together, passing history that includes it', async () => {
+  test('defaults to the forest scene and can switch to another', async () => {
     const store = freshStore()
-    let seen = 0
-    const { workout, gorilla } = await store.finishWorkout(pushWorkout('2026-11-27T18:00:00.000Z'), (g, history) => {
-      seen = history.length
-      return { ...g, bananas: g.bananas + 10, growthPoints: g.growthPoints + 1 }
-    })
-    expect(seen).toBe(1)
-    expect(workout.splitDayName).toBe('Push')
-    expect(gorilla.bananas).toBe(10)
-    expect(await store.getGorilla()).toEqual(gorilla)
+    expect((await store.getSettings()).scene).toBe('forest')
+    await store.updateSettings({ scene: 'alpine' })
+    expect((await store.getSettings()).scene).toBe('alpine')
   })
 
-  test('an invalid gorilla update rolls back the workout too', async () => {
+  test.each([
+    ['an unknown scene', { scene: 'desert' as SceneId }],
+    ['an unknown unit', { weightUnit: 'stone' as WeightUnit }],
+  ])('rejects %s and keeps the old settings', async (_label, patch) => {
     const store = freshStore()
-    await expect(
-      store.finishWorkout(pushWorkout('2026-11-27T18:00:00.000Z'), (g) => ({ ...g, bananas: -1 })),
-    ).rejects.toThrow(ValidationError)
-    expect(await store.listWorkouts()).toEqual([])
-    expect((await store.getGorilla()).bananas).toBe(0)
-  })
-
-  test('an invalid workout leaves the gorilla untouched', async () => {
-    const store = freshStore()
-    await expect(store.finishWorkout({ ...pushWorkout('2026-11-27T18:00:00.000Z'), entries: [] }, (g) => ({ ...g, bananas: 99 }))).rejects.toThrow(ValidationError)
-    expect((await store.getGorilla()).bananas).toBe(0)
+    const before = await store.getSettings()
+    await expect(store.updateSettings(patch)).rejects.toThrow(ValidationError)
+    expect(await store.getSettings()).toEqual(before)
   })
 })
 

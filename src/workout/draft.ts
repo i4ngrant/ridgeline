@@ -2,7 +2,7 @@ import type { Session } from './session'
 
 // The in-progress workout, kept in localStorage so it survives reloads and app switches mid-set.
 // Shared by Today (which owns it) and Splits (which warns before a switch would discard it).
-const KEY = 'gorilla-gains:session'
+const KEY = 'ridgeline:session'
 
 export const saveDraft = (s: Session) => localStorage.setItem(KEY, JSON.stringify(s))
 export const clearDraft = () => localStorage.removeItem(KEY)

@@ -2,16 +2,17 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ValidationError } from '../data/store'
 import { useStore } from '../data/StoreContext'
-import type { Gorilla as GorillaState, Settings, Split, Workout } from '../data/types'
-import { Gorilla } from '../gorilla/Gorilla'
-import { applyWorkout, startOfWeek } from '../gorilla/rules'
-import { Scene } from '../gorilla/Scene'
+import type { SceneId, Settings, Split, Workout } from '../data/types'
+import { Landscape } from '../scene/Landscape'
+import { skyLight } from '../scene/reveal'
 import { clearDraft, loadDraft, saveDraft } from '../workout/draft'
 import { buildSession, currentSet, logSet, nextDayIndex, progress, SessionError, toWorkout, unlogSet, type Session } from '../workout/session'
+import { summarize } from '../workout/summary'
+import { startOfWeek } from '../workout/week'
 
 
-type Loaded = { split: Split; history: Workout[]; names: Map<string, string>; gorilla: GorillaState; settings: Settings }
-type Reward = { bananas: number; weeklyBonus: boolean; grewTo: number | null }
+type Loaded = { split: Split; history: Workout[]; names: Map<string, string>; settings: Settings }
+type Finished = { dayName: string; light: number; unit: string } & ReturnType<typeof summarize>
 
 const short = (name: string) => name.replace('Shoulders & Arms', 'S&A')
 const fmt = (n: number | null) => (n === null ? '' : String(n))
@@ -28,20 +29,19 @@ export function Today() {
   const [data, setData] = useState<Loaded | null>(null)
   const [session, setSession] = useState<Session | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [reward, setReward] = useState<Reward | null>(null)
+  const [finished, setFinished] = useState<Finished | null>(null)
   const [busy, setBusy] = useState(false)
   // One timestamp per visit keeps the date line and week maths stable across re-renders.
   const [now] = useState(() => new Date())
 
   const load = useCallback(async () => {
-    const [split, history, exercises, gorilla, settings] = await Promise.all([
+    const [split, history, exercises, settings] = await Promise.all([
       store.getActiveSplit(),
       store.listWorkouts(),
       store.listExercises(),
-      store.getGorilla(),
       store.getSettings(),
     ])
-    setData({ split, history, names: new Map(exercises.map((e) => [e.id, e.name])), gorilla, settings })
+    setData({ split, history, names: new Map(exercises.map((e) => [e.id, e.name])), settings })
     setSession(readDraft(split) ?? buildSession(split.days[nextDayIndex(split, history)], history))
   }, [store])
 
@@ -106,21 +106,11 @@ export function Today() {
     if (!data) return
     setBusy(true)
     try {
-      let earned: Reward | null = null
-      const since = startOfWeek(new Date()).toISOString()
-      // Workout and reward are saved in one transaction, so a failure can't leave one without the other.
-      const { workout, gorilla } = await store.finishWorkout(toWorkout(session!, new Date().toISOString()), (current, all) => {
-        const result = applyWorkout(current, {
-          workoutsThisWeek: all.filter((w) => w.date >= since).length,
-          plannedPerWeek: data.split.days.length,
-        })
-        earned = result.earned
-        return result.gorilla
-      })
+      const workout = await store.logWorkout(toWorkout(session!, new Date().toISOString()))
       const history = [workout, ...data.history]
       clearDraft()
-      setData({ ...data, history, gorilla })
-      setReward(earned)
+      setData({ ...data, history })
+      setFinished({ ...summarize(workout, history), dayName: workout.splitDayName, light: skyLight(done / total), unit })
       setSession(buildSession(data.split.days[nextDayIndex(data.split, history)], history))
       setError(null)
     } catch (err) {
@@ -145,15 +135,13 @@ export function Today() {
               {now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })} · day {dayIndex + 1} of {data.split.days.length}
             </p>
           </div>
-          <p className="rounded-xl border border-[#3a3022] bg-[#1c1a12] px-3 py-2 text-sm font-semibold text-amber">{data.gorilla.bananas} bananas</p>
         </header>
 
-        <Scene id={data.gorilla.equippedItems.find((id) => id.startsWith('bg-')) ?? 'bg-dawn'} progress={total ? done / total : 0} className="h-[170px] lg:h-[300px]">
-          <p className="absolute top-3 right-4 text-[13px] font-semibold text-mist-bright">
+        <Landscape scene={data.settings.scene} light={skyLight(total ? done / total : 0)} className="h-[170px] lg:h-[300px]">
+          <p className="absolute top-3 right-4 text-[13px] font-semibold text-mist-bright [text-shadow:0_1px_6px_rgb(0_0_0/0.5)]">
             {done} of {total} sets
           </p>
-          <Gorilla stage={data.gorilla.stage} equipped={data.gorilla.equippedItems} className="absolute bottom-[10%] left-1/2 h-[72%] -translate-x-1/2" />
-        </Scene>
+        </Landscape>
 
         <nav aria-label="Split days" className="mt-4">
           <ol className="grid grid-cols-5 gap-1">
@@ -293,52 +281,46 @@ export function Today() {
       </div>
 
       <AnimatePresence>
-        {reward && <Celebration reward={reward} gorilla={data.gorilla} onClose={() => setReward(null)} />}
+        {finished && <Completion finished={finished} scene={data.settings.scene} onClose={() => setFinished(null)} />}
       </AnimatePresence>
     </div>
   )
 }
 
-function Celebration({ reward, gorilla, onClose }: { reward: Reward; gorilla: GorillaState; onClose: () => void }) {
+function Completion({ finished, scene, onClose }: { finished: Finished; scene: SceneId; onClose: () => void }) {
+  // Start at the light the session ended on, then let the sun clear the ridge: a slow exhale, not a party.
+  const [light, setLight] = useState(finished.light)
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setLight(1))
+    return () => cancelAnimationFrame(id)
+  }, [])
+  const facts = [
+    `${finished.sets} ${finished.sets === 1 ? 'set' : 'sets'}`,
+    ...(finished.volume > 0 ? [`${finished.volume.toLocaleString()} ${finished.unit} moved`] : []),
+    ...(finished.records > 0 ? [`${finished.records} ${finished.records === 1 ? 'record' : 'records'}`] : []),
+  ]
   return (
     <motion.div
       role="dialog"
       aria-modal="true"
-      aria-labelledby="celebrate-heading"
-      className="fixed inset-0 z-20 grid place-items-center bg-basalt/90 p-6 backdrop-blur-sm"
+      aria-labelledby="finish-heading"
+      className="fixed inset-0 z-20 grid place-items-center bg-basalt/92 p-6 backdrop-blur-sm"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
+      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
     >
-      <div className="w-full max-w-[360px] text-center">
-        {/* Hop with squash and stretch, anchored at the feet. */}
-        <motion.div
-          className="mx-auto w-[200px] origin-bottom"
-          initial={{ y: 0, scaleX: 1, scaleY: 1 }}
-          animate={{ y: [0, 6, -34, 0, 0], scaleX: [1, 1.08, 0.94, 1.06, 1], scaleY: [1, 0.9, 1.08, 0.94, 1] }}
-          transition={{ duration: 0.9, times: [0, 0.15, 0.5, 0.8, 1], ease: 'easeOut' }}
-        >
-          <Gorilla stage={gorilla.stage} equipped={gorilla.equippedItems} />
+      <div className="w-full max-w-[400px]">
+        <Landscape scene={scene} light={light} className="h-[200px]" />
+        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6, duration: 0.7, ease: [0.22, 1, 0.36, 1] }}>
+          <h2 id="finish-heading" className="mt-6 text-[28px] leading-tight font-bold tracking-[-0.02em] text-mist-bright">
+            {finished.dayName} done
+          </h2>
+          <p className="mt-2 text-base text-mist">{facts.join(' · ')}</p>
+          <button type="button" autoFocus onClick={onClose} className="mt-8 h-14 w-full rounded-2xl bg-amber text-[17px] font-bold text-amber-ink active:scale-[0.98]">
+            Done
+          </button>
         </motion.div>
-        <h2 id="celebrate-heading" className="mt-4 text-[28px] font-bold tracking-[-0.02em] text-mist-bright">
-          {reward.grewTo === 2 ? 'Your gorilla is a Silverback' : reward.grewTo === 1 ? 'Your gorilla is growing up' : 'Workout logged'}
-        </h2>
-        <ul className="mt-4 flex flex-col gap-2">
-          {[`+${reward.bananas} bananas`, ...(reward.weeklyBonus ? ['+25 bananas for completing the week'] : [])].map((line, i) => (
-            <motion.li
-              key={line}
-              className="text-lg font-semibold text-amber"
-              initial={{ opacity: 0, y: 10, scale: 0.9 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ delay: 0.5 + i * 0.18, type: 'spring', stiffness: 420, damping: 20 }}
-            >
-              {line}
-            </motion.li>
-          ))}
-        </ul>
-        <button type="button" autoFocus onClick={onClose} className="mt-8 h-14 w-full rounded-2xl bg-amber text-[17px] font-bold text-amber-ink active:scale-[0.98]">
-          Done
-        </button>
       </div>
     </motion.div>
   )

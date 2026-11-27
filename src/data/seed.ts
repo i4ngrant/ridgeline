@@ -1,4 +1,4 @@
-import type { Exercise, Gorilla, Settings, Split } from './types'
+import type { Exercise, SceneId, Settings, Split } from './types'
 
 // Preset ids are fixed strings, not UUIDs, so the seed is identical on every device
 // and a future sync layer can match presets across them.
@@ -151,15 +151,10 @@ export const PRESET_SPLITS: Split[] = [
   },
 ]
 
-export const INITIAL_GORILLA: Gorilla = {
-  stage: 0,
-  growthPoints: 0,
-  bananas: 0,
-  equippedItems: [],
-  ownedItems: [],
-}
-
 export const DEFAULT_SETTINGS: Settings = {
   activeSplitId: DEFAULT_SPLIT_ID,
   weightUnit: 'lb',
+  scene: 'forest',
 }
+
+export const SCENES: SceneId[] = ['forest', 'alpine', 'coast']

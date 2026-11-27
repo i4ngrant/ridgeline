@@ -1,0 +1,21 @@
+/* Mist drifts slowly enough to read as weather, not motion; alternate so it never jumps. */
+@keyframes mist-drift {
+  from { transform: translateX(-18px); }
+  to { transform: translateX(18px); }
+}
+.scene-mist {
+  animation: mist-drift 26s ease-in-out infinite alternate;
+}
+.scene-mist:nth-of-type(2n) {
+  animation-duration: 34s;
+  animation-direction: alternate-reverse;
+}
+/* Sun, night tint and layer fills ease between states as sets are logged. */
+.scene-ease {
+  transition: transform 1.4s cubic-bezier(0.22, 1, 0.36, 1), opacity 1.4s cubic-bezier(0.22, 1, 0.36, 1),
+    fill-opacity 1.2s cubic-bezier(0.22, 1, 0.36, 1), stroke-opacity 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-mist { animation: none; }
+  .scene-ease { transition: none; }
+}
